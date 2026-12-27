@@ -1,0 +1,7 @@
+# 실험 1 (AgentDojo) 전용. 기본 실행과 기본 테스트에는 필요 없다.
+# Install: pip install -r requirements.txt -r requirements-dev.txt -r requirements-exp1.txt
+agentdojo==0.1.35
+anthropic==2.25.0
+
+# 실제 임베딩으로 보정·평가할 때만 필요 (용량이 크고 huggingface.co 접속이 필요함)
+# sentence-transformers
