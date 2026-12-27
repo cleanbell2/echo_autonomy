@@ -3,6 +3,8 @@
 상태: **초안 · 이 문서의 새 선택값은 전부 `제안·미승인`** · 유료 실행 전 Bell 승인 필요 (설정 + 예상 비용)
 전제: Stage 0 D1–D6 채택 ([PR #12 댓글](https://github.com/cleanbell2/echo_autonomy/pull/12#issuecomment-5965967005)). 정책 엄격도 순서는 미확정이며 이 실험의 범위가 아님.
 
+보완 제안: [`exp1_design_supplement.md`](exp1_design_supplement.md) (비교군, H3 판정, 위협 모델, 모델 선택). 이 문서의 본문은 바꾸지 않음
+
 표기: **[승인]** = Bell 승인됨 · **[제안]** = 제안·미승인 · **[확인]** = 소스/실행으로 확인한 사실
 
 ---

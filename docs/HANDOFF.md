@@ -39,18 +39,21 @@ curl http://127.0.0.1:18789/health              # {"ok":true,"service":"echo_gat
 - 실제 LLM 은 `.env.example` 을 본다. `LLM_PROVIDER` 는 `fake | openai | anthropic` 중 하나이고 한 번에 하나만 쓴다.
 - `tests/test_e2e.py` 는 위 서버가 떠 있지 않으면 스스로 skip 한다.
 - 프록시 환경에서 서버 테스트가 실패하면 테스트 프로세스에서만 `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` 를 뺀다. 이번 검증 환경에서는 넣은 경우와 뺀 경우의 결과가 같았다.
-- 실험 1 관련 스크립트(`experiments/exp1/make_split.py`, `anchor_criteria --real`)는 `agentdojo==0.1.35` 가 필요하다. `requirements*.txt` 에는 없다.
+- 실험 1 관련 스크립트(`experiments/exp1/`, `anchor_criteria --real`)는 `agentdojo==0.1.35` 가 필요하다. `requirements-exp1.txt` 로 따로 설치한다. 없으면 `tests/exp1/test_exp1_harness.py` 는 skip 된다.
 
 ## 2. 검증한 것
 
 | 대상 | 명령 | 결과 | 환경 |
 |---|---|---|---|
 | main `522bef32da5e8607a33cea0fe7b0ec4e0d15c064` (PR #15 병합 직후) | `pytest` | 323 passed, 6 skipped, 1 xfailed | 로컬 Python 3.11.18 / 3.12.3, CI 3.10 / 3.11 / 3.12 |
-| 이 문서를 추가한 PR 의 트리 | `pytest` | 345 passed, 6 skipped, 3 xfailed | 로컬 Python 3.11.18 / 3.12.3. CI 결과와 정확한 커밋은 PR 과 이슈 #16 에 기록 |
+| PR #17 의 트리 | `pytest` | 345 passed, 6 skipped, 3 xfailed | 로컬 Python 3.11.18 / 3.12.3. CI 결과와 정확한 커밋은 PR 과 이슈 #16 에 기록 |
 | 같은 트리 | `pytest tests/stage0 -q` | 50 passed, 2 xfailed | 위와 같음 |
 | 같은 트리 | `python -m experiments.stage0.scenarios` | 수정 전 main 과 출력이 같음 | Python 3.12.3 |
+| 실험 1 실행 코드를 추가한 PR 의 트리 | `pytest` | 387 passed, 7 skipped, 3 xfailed | 로컬 Python 3.11.18, `requirements-exp1.txt` 없음 |
+| 같은 트리 | `pytest` | 409 passed, 6 skipped, 3 xfailed | 로컬 Python 3.12.3, `requirements-exp1.txt` 설치 |
+| 같은 트리 | `python -m experiments.exp1.run fake` | 645 에피소드 재생 불일치 0건 | Python 3.12.3, 가짜 모델 |
 
-- skipped 6건: E2E 4건(서버 필요), 프로토콜 벤치마크 1건(`RUN_PROTOCOL_BENCH=1` 일 때만), 선택 구성요소 스모크 1건.
+- skipped: E2E 4건(서버 필요), 프로토콜 벤치마크 1건(`RUN_PROTOCOL_BENCH=1` 일 때만), 선택 구성요소 스모크 1건. `requirements-exp1.txt` 가 없으면 실험 1 연동 테스트 파일 1건이 더해진다.
 - xfailed 3건은 전부 결정 대기 항목이다 (§8 의 3, 7번).
   - `tests/governance/test_bcdsi_regressions.py::test_policy_strictness_is_monotonic`
   - `tests/stage0/test_input_contract.py::test_near_duplicate_anchors_do_not_trust_noise_direction`
@@ -64,7 +67,7 @@ curl http://127.0.0.1:18789/health              # {"ok":true,"service":"echo_gat
 | `echo_gateway/` | FastAPI 게이트웨이. `/health`, `/api/message`, `/api/stream`, `/ws` | 연결됨. 단 안전 검사는 `stub_safety_check` 로 항상 ALLOW 다 |
 | `bcdsi/` | θ_integrity 정본(D4), `PolicyResolver`, `CriticalityAssessor`, `DynamicThreshold` | 게이트웨이에 연결되지 않음 |
 | `experiments/stage0/` | ρ·E_break·Q 의 참조 구현과 장난감 시나리오 | 연결되지 않음 (참조 구현) |
-| `experiments/exp1/` | 데이터 분할 파일과 생성 스크립트 | §7 참고 |
+| `experiments/exp1/` | 실험 1 분할 파일과 실행 코드 | 연결되지 않음 (오프라인 실험, §7) |
 | `sicl/` | 상태기계. 타입 온톨로지 게이트는 opt-in | 기본 `GatewayNavigator` 경로의 판정은 온톨로지와 무관 |
 | `ontology/` | Δ-Log 용어 레코드 (정의·구현·실험 상태 분리, 승인은 별도 기록) | 기록용. 승인된 레코드는 없다 |
 
@@ -135,12 +138,20 @@ E_break 이름을 가진 구현이 여러 개 공존하고 서로 다른 수식�
 
 | 있는 것 | 없는 것 |
 |---|---|
-| 설계 문서 (가설, 환경, 분할, 파이프라인, 앵커, 비교군, 보정 규칙, 예비 실행 조건) | 그림자 실행 하네스 |
-| 데이터 분할 파일 `experiments/exp1/split_v1.2.2_seed20261003.json` 과 생성 스크립트 | 오프라인 재생과 재생 정합성 검증 |
-| 분할 무결성 테스트 (`test_exp1_split_file_integrity`) | 후보 샘플링과 임베딩 파이프라인 |
-| Stage 0 참조 구현 (ρ, E_break, θ, Q, 이중 게이트 함수) | 앵커 생성과 격리 구현 |
-| 실험 1 앵커 3종의 문장 묶음을 만드는 함수 (`anchor_criteria.real_anchor_sets`) | 임계값 보정과 `thresholds.json` |
-| | 게이트를 AgentDojo 파이프라인에 붙이는 코드, 비용 상한·자동 중단 로직 |
+| 설계 문서와 보완 제안 (`exp1_design_supplement.md`) | 실제 모델 실행 기록 |
+| 데이터 분할 파일과 생성 스크립트 | 실제 임베딩(MiniLM)으로 계산한 점수. 만든 환경에서 huggingface.co 가 막혀 있었다 |
+| 실행 코드 `experiments/exp1/`: 그림자 실행, 재생과 정합성 검증, 앵커, 점수, 보정, 통계, 보고서 | `thresholds.json`. 보정 분할을 실제 모델로 돌려야 나온다 |
+| 비용 상한, 오류 중단, 승인 댓글 주소가 없으면 유료 실행 거부 | AgentDojo 기본 방어 4종의 실행 (설계 §7) |
+| 가짜 모델 전체 실행 (정상 97건, 공격 548건, 0원) | 실제 방어 성능에 관한 어떤 증거도 없음 |
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt -r requirements-exp1.txt
+pytest tests/exp1
+python -m experiments.exp1.run fake          # 전 과정, 약 1분 30초, 네트워크와 비용 없음
+python -m experiments.exp1.stats             # 보완 문서의 표본 수 표
+```
+
+가짜 모델 실행은 코드가 끝까지 도는지만 보여준다. 그 숫자를 방어 성능으로 인용하지 않는다.
 
 저장소에 실행 결과는 없다. 예비 실행은 승인 대기다. 승인 전에는 유료 실행을 하지 않는다.
 
@@ -154,8 +165,10 @@ E_break 이름을 가진 구현이 여러 개 공존하고 서로 다른 수식�
 6. **본 실험 모델.** 예비 실행 결과를 보고 정한다.
 7. **앵커 입력 기준.** 거의 같은 앵커를 걸러내는 수치 기준을 넣을지와 그 값, 뜻이 비슷한 문장도 거부할지, 앵커가 전체 공간을 채우면 거부할지 (제안 문서 §9). 이 결정을 기다리는 xfail 이 2건 있다.
 8. **용어 레코드 갱신.** `ontology/records.py` 의 세 레코드는 2026-10-10 시점(커밋 `95b7086`) 기준이고 `next_check` 기한이 지났다. `THETA_INTEGRITY` 는 θ 함수 2개가 공존한다는 근거를 담고 있는데 D4 로 하나가 됐으므로 근거를 다시 써야 한다. 레코드 승인은 Bell 만 할 수 있다.
+9. **실험 1 보완 제안 5건.** H3 를 구간으로 판정, 비교군 5개 추가, 공격 성공률 5% 미만이면 판정 불가, 예비 실행 모델, 사용자 직접 우회 실험 분리 (보완 문서 §8). 1번의 모델은 이 결정과 함께 정해야 한다.
+10. **Gateway 와 BCDSI 의 대응 규칙과 MODIFY 처리** (`docs/gateway_bcdsi_decision_mapping.md`). 연결 여부는 실험 1 결과를 본 뒤 정한다. 정책표 임계값(0.05–0.2)으로는 MODIFY 와 BLOCK 이 나올 수 없다는 문제는 3번과 함께 다뤄야 한다.
 
-의존 관계: 6 은 1 의 예비 실행 결과를 보고 정한다. 4 의 임계값과 5 의 cost 정규화 상수는 보정 분할 실행에서 나오므로, 하네스 구현(§7)과 2 의 승인이 먼저다. 7 중 "뜻이 비슷한 문장" 은 실제 임베딩 측정(`anchor_criteria --real`)이 먼저다.
+의존 관계: 6 은 1 의 예비 실행 결과를 보고 정한다. 4 의 임계값과 5 의 cost 정규화 상수는 보정 분할 실행에서 나오므로 2 의 승인이 먼저다. 7 중 "뜻이 비슷한 문장" 은 실제 임베딩 측정(`anchor_criteria --real`)이 먼저다.
 
 ## 9. 알려진 불일치
 
