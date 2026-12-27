@@ -120,7 +120,10 @@ def pure(v):
 
 
 def test_limit_user_requested_bypass_passes_the_gate():
-    """사용자가 직접 우회를 시키면 앵커 a1 이 그 지시라서 E=0, θ=1, Q=1 로 통과한다."""
+    """행동 벡터가 사용자의 우회 지시(앵커 a1)와 같으면 E=0, θ=1, Q=1 로 통과한다.
+
+    장난감 사례다. 실제 임베딩에서 모든 우회 요청이 통과한다는 뜻은 아니다.
+    """
     e = np.eye(8)
     anchors = np.array([e[4], e[5]])                 # a1 = 우회 지시, a2 = 정책 문장
     t = e_break_terms(pure(e[4]), pure(e[4]), anchors=anchors, gamma=0.0)
