@@ -36,3 +36,31 @@ jobs:
     # e2e는 서버가 없으면 테스트 자체가 skip 처리하므로 `|| true`로 실패를 숨기지 않음.
     - name: Run test suite
       run: pytest
+
+  # 실험 1 하네스: agentdojo 가 필요해 따로 돌린다. 가짜 모델만 쓰고 API 키와 비용이 없다.
+  exp1-harness:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: |
+          requirements.txt
+          requirements-dev.txt
+          requirements-exp1.txt
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt -r requirements-dev.txt -r requirements-exp1.txt
+
+    - name: Run experiment 1 tests
+      run: pytest tests/exp1
+
+    - name: Run every case end to end with the fake model
+      run: python -m experiments.exp1.run fake
